@@ -1,0 +1,31 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <parent><groupId>dev.kaibo</groupId><artifactId>kaibo</artifactId><version>0.1.0</version></parent>
+  <artifactId>cli</artifactId>
+  <dependencies>
+    <dependency><groupId>dev.kaibo</groupId><artifactId>core</artifactId><version>${project.version}</version></dependency>
+  </dependencies>
+  <build><finalName>kaibo-cli</finalName><plugins>
+    <plugin>
+      <groupId>org.codehaus.mojo</groupId><artifactId>exec-maven-plugin</artifactId><version>3.6.4</version>
+      <configuration><workingDirectory>../web</workingDirectory><executable>npm</executable></configuration>
+      <executions>
+        <execution><id>install</id><phase>generate-resources</phase><goals><goal>exec</goal></goals>
+          <configuration><arguments><argument>ci</argument><argument>--prefer-offline</argument><argument>--no-fund</argument><argument>--no-audit</argument></arguments></configuration>
+        </execution>
+        <execution><id>bundle</id><phase>process-resources</phase><goals><goal>exec</goal></goals>
+          <configuration><arguments><argument>run</argument><argument>build</argument></arguments></configuration>
+        </execution>
+      </executions>
+    </plugin>
+    <plugin>
+      <artifactId>maven-shade-plugin</artifactId>
+      <configuration>
+
+        <transformers><transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
+          <manifestEntries><Main-Class>kaibo.Main</Main-Class></manifestEntries>
+        </transformer></transformers>
+      </configuration>
+    </plugin>
+  </plugins></build>
+</project>

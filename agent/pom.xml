@@ -1,0 +1,24 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <parent><groupId>dev.kaibo</groupId><artifactId>kaibo</artifactId><version>0.1.0</version></parent>
+  <artifactId>agent</artifactId>
+  <dependencies>
+    <dependency><groupId>dev.kaibo</groupId><artifactId>core</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>org.ow2.asm</groupId><artifactId>asm-commons</artifactId><version>9.11.1</version></dependency>
+  </dependencies>
+  <build><finalName>kaibo-agent</finalName><plugins>
+
+    <plugin>
+      <artifactId>maven-shade-plugin</artifactId>
+      <configuration>
+        <relocations>
+          <relocation><pattern>org.objectweb.asm</pattern><shadedPattern>kaibo.internal.asm</shadedPattern></relocation>
+          <relocation><pattern>com.google</pattern><shadedPattern>kaibo.internal.google</shadedPattern></relocation>
+        </relocations>
+        <transformers><transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
+          <manifestEntries><Premain-Class>kaibo.Agent</Premain-Class></manifestEntries>
+        </transformer></transformers>
+      </configuration>
+    </plugin>
+  </plugins></build>
+</project>

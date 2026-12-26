@@ -1,0 +1,8 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <parent><groupId>dev.kaibo</groupId><artifactId>kaibo</artifactId><version>0.1.0</version></parent>
+  <artifactId>core</artifactId>
+  <dependencies>
+    <dependency><groupId>com.google.code.gson</groupId><artifactId>gson</artifactId><version>2.14.0</version></dependency>
+  </dependencies>
+</project>
