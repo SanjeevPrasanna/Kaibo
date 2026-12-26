@@ -132,15 +132,37 @@ public final class Main {
         }
         if (i+1>=args.length) throw new IOException(USAGE);
         String[] command=Arrays.copyOfRange(args,i+1,args.length);
+        String[] displayedCommand=command.clone();
         String executable=Path.of(command[0]).getFileName().toString();
         boolean ozone=executable.equals("ozone");
         Path repo=repo(ozone);
         if (ozone && repo==null) System.err.println("kaibo: configure source mapping with setup --repo PATH");
+        if (ozone && command[0].equals("ozone")) {
+            Path launcher=null;
+            for (String dir:System.getenv().getOrDefault("PATH","").split(":",-1)) {
+                Path candidate=Path.of(dir.isEmpty()?".":dir).resolve("ozone").toAbsolutePath();
+                if (Files.isRegularFile(candidate) && Files.isExecutable(candidate)) {
+                    launcher=candidate;
+                    break;
+                }
+            }
+            if (launcher==null && repo!=null) {
+                Path target=repo.resolve("hadoop-ozone/dist/target");
+                if (Files.isDirectory(target)) {
+                    try (var builds=Files.list(target)) {
+                        var candidates=builds.map(d->d.resolve("bin/ozone"))
+                            .filter(p->Files.isRegularFile(p) && Files.isExecutable(p)).toList();
+                        if (candidates.size()==1) launcher=candidates.get(0);
+                    }
+                }
+            }
+            if (launcher!=null) command[0]=launcher.toString();
+        }
         checkAgent();
         var ep=connect();
         String session=UUID.randomUUID().toString();
         int budget=setting("KAIBO_BUDGET",500000,2000000), drain=setting("KAIBO_DRAIN_MS",4000,60000);
-        var begin=new Begin(session,ProcessHandle.current().pid(),persist?safe(command):null,
+        var begin=new Begin(session,ProcessHandle.current().pid(),persist?safe(displayedCommand):null,
             repo==null?null:repo.toString(),out,ozone,budget,drain);
         var pb=new ProcessBuilder(command).inheritIO();
         var env=pb.environment();

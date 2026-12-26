@@ -18,7 +18,7 @@ Maven installs the locked web dependencies and embeds the production bundle. Kee
 Set `repo` to your existing built checkout. For the verified snapshot, the following creates a private client configuration copy. Keep any existing site-specific cluster settings. If you already have a configured client directory, use it instead of copying the distribution defaults.
 
 ```sh
-repo="$HOME/OpenSource/ozone/ozone"
+repo="$HOME/OpenSource/ozone"
 dist="$repo/hadoop-ozone/dist/target/ozone-2.4.0-SNAPSHOT"
 export PATH="$dist/bin:$PATH"
 export OZONE_CONF_DIR="$HOME/.kaibo/ozone-conf"

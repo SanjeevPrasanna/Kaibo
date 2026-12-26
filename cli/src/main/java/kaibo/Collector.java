@@ -7,12 +7,14 @@ import java.nio.channels.FileChannel;
 import java.nio.file.*;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.regex.Pattern;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static kaibo.Wire.*;
 
 final class Collector {
     private final String secret=UUID.randomUUID().toString();
     private final String page="/r/"+UUID.randomUUID()+"/";
+    private final Map<String,byte[]> ui=loadUi();
     private final Map<String,Info> agents=new LinkedHashMap<>();
     private final Map<String,Long> seen=new HashMap<>();
     private final Set<String> waiting=new HashSet<>();
@@ -22,6 +24,26 @@ final class Collector {
     private static final String UUID_PATTERN="[a-f0-9-]{36}";
     private static final Path INDEX=HOME.resolve("index");
     record Status(String page,List<Info> agents,String latest) {}
+
+    private static Map<String,byte[]> loadUi() {
+        try {
+            Map<String,byte[]> files=new HashMap<>();
+            try (var in=Collector.class.getResourceAsStream("/ui/index.html")) {
+                if (in==null) throw new IOException("Bundled UI missing");
+                files.put("index.html",in.readAllBytes());
+            }
+            var assets=Pattern.compile("assets/[a-zA-Z0-9_-]+\\.(?:css|js)")
+                .matcher(new String(files.get("index.html"),UTF_8));
+            while (assets.find()) {
+                String name=assets.group();
+                try (var in=Collector.class.getResourceAsStream("/ui/"+name)) {
+                    if (in==null) throw new IOException("Bundled UI asset missing: "+name);
+                    files.put(name,in.readAllBytes());
+                }
+            }
+            return Map.copyOf(files);
+        } catch (IOException e) { throw new UncheckedIOException(e); }
+    }
 
     static void serve() throws Exception {
         Files.createDirectories(INDEX);
@@ -175,11 +197,10 @@ final class Collector {
                         }
                     }
                     if (name.isEmpty() || name.matches("assets/[a-zA-Z0-9_-]+\\.(css|js)")) {
-                        try (var in=getClass().getResourceAsStream("/ui/"+(name.isEmpty()?"index.html":name))) {
-                            if (in!=null) {
-                                reply(x,200,name.isEmpty()?"text/html; charset=utf-8":name.endsWith(".js")?"text/javascript":"text/css",in.readAllBytes());
-                                return;
-                            }
+                        var bytes=ui.get(name.isEmpty()?"index.html":name);
+                        if (bytes!=null) {
+                            reply(x,200,name.isEmpty()?"text/html; charset=utf-8":name.endsWith(".js")?"text/javascript":"text/css",bytes);
+                            return;
                         }
                     }
                 }
