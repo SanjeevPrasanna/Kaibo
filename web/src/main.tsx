@@ -2,6 +2,7 @@ import {useEffect,useMemo,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Call,Trace,Edge,load,num,colors,short,time,fileLine,threadId,agentId} from './model'
 import {Graph} from './Graph'
+import {Chronology} from './Chronology'
 import './style.css'
 
 type Choose=(c:Call,edge?:Edge)=>void
@@ -150,6 +151,7 @@ function Explorer({t}:{t:Trace}){
   const [query,setQuery]=useState(''),[role,setRole]=useState(''),[thread,setThread]=useState('')
   const [limit,setLimit]=useState(70)
   const [onlyLinks,setOnlyLinks]=useState(false)
+  const [keyOnly,setKeyOnly]=useState(false)
   const selected=selection.call
   const choose:Choose=(call,edge)=>setSelection({call,edge})
   const center=(c:Call)=>{choose(c);setFocus(c.method);setView('Call graph')}
@@ -159,13 +161,14 @@ function Explorer({t}:{t:Trace}){
     for(const [key,meta] of t.methods){
       const m=meta.data
       if(role && role!==t.service(key) || ![m.owner+'.'+m.name,m.descriptor,meta.location.path,m.file].join(' ').toLowerCase().includes(q)) continue
-      const subset=t.groups.get(key)!.filter(c=>(!thread || thread===threadId(c))&&(!onlyLinks||c.edge&&c.edge!=='direct'))
+      const subset=t.groups.get(key)!.filter(c=>(!thread || thread===threadId(c))
+        &&(!onlyLinks||c.edge&&c.edge!=='direct')&&(!keyOnly||t.keyCalls.has(c.id)))
       if(subset.length){ groups.set(key,subset);subset.forEach(c=>matching.add(c.id)) }
     }
     return {matching,groups,keys:new Set(groups.keys()),entries:Array.from(groups).sort((a,b)=>b[1].length-a[1].length)}
-  },[t,role,thread,query,onlyLinks])
-  useEffect(()=>setLimit(70),[query,role,thread,onlyLinks])
-  const filteredOn=Boolean(query||role||thread||onlyLinks)
+  },[t,role,thread,query,onlyLinks,keyOnly])
+  useEffect(()=>setLimit(70),[query,role,thread,onlyLinks,keyOnly])
+  const filteredOn=Boolean(query||role||thread||onlyLinks||keyOnly)
   return <>
     <section className="summary">
       <div className="cmd"><span>›</span><code>{s.argv?.map(a=>/\s/.test(a)?JSON.stringify(a):a).join(' ')??'Command withheld'}</code></div>
@@ -188,6 +191,8 @@ function Explorer({t}:{t:Trace}){
             <option value="">All threads</option>{Array.from(t.threads).filter(([id])=>!role||role===t.service(id)).map(([id,n])=><option key={id} value={id}>{n}</option>)}
           </select>
           <label><input type="checkbox" checked={onlyLinks} onChange={e=>setOnlyLinks(e.target.checked)}/> Handoffs only</label>
+          <label><input type="checkbox" checked={keyOnly} onChange={e=>setKeyOnly(e.target.checked)}/> Key methods</label>
+          {keyOnly&&<small>Heuristic: command, request handler, transport, storage and handoff methods. Full trace retained.</small>}
           {filteredOn&&<small>{num(filtered.matching.size)} matching calls · full context retained</small>}
         </div>
         <div className="list">{filtered.entries.slice(0,limit).map(([key,list])=>{
@@ -201,11 +206,12 @@ function Explorer({t}:{t:Trace}){
         {!filtered.entries.length&&<p>No matches</p>}</div>
       </aside>
       <section className="center">
-        <nav>{['Call graph','Call trace'].map(v=><button key={v} className={view===v?'current':''} onClick={()=>setView(v)}>{v}</button>)}
+        <nav>{['Call graph','Call trace','Service chronology'].map(v=><button key={v} className={view===v?'current':''} onClick={()=>setView(v)}>{v}</button>)}
           <button className="root" onClick={()=>{const c=t.children.get('')![0];choose(c);setFocus(c.method);setRevision(v=>v+1)}}>First root ↗</button>
         </nav>
         {view==='Call graph'?<Graph trace={t} focus={focus!} selected={selected} edge={selection.edge} matches={filtered.keys} choose={choose} center={center}/>:
-          <Tree key={revision} trace={t} selected={selected} choose={choose} matching={filtered.matching}/>}
+          view==='Call trace'?<Tree key={revision} trace={t} selected={selected} choose={choose} matching={filtered.matching}/>:
+          <Chronology trace={t} selected={selected} matching={filtered.matching} choose={choose}/>}
       </section>
       <Details trace={t} selected={selected} edge={selection.edge} choose={(c,e)=>{choose(c,e);if(view==='Call trace')setRevision(v=>v+1)}}
         focus={()=>center(selected)} showTrace={()=>{setView('Call trace');setRevision(v=>v+1)}}/>

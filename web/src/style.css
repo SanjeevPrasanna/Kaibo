@@ -82,6 +82,20 @@ dd{text-align:right;font-variant-numeric:tabular-nums}
 .related{padding:7px 3px}
 .related small,.callRow code{white-space:nowrap}
 .tree{overflow:hidden}
+.flow{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0}
+.flow .rowTools strong{font-size:12px;margin-right:6px}
+.flow .rowTools span{font-size:11px;color:var(--soft);white-space:nowrap}
+.flow .rowTools button{width:auto;padding:5px 9px;border:1px solid var(--rule);border-radius:5px;white-space:nowrap}
+.flowScroll{flex:1;min-height:0;overflow:auto;background-image:radial-gradient(#252c3680 .85px,transparent 1px);background-size:18px 18px}
+.flowBoard{position:relative;min-width:100%;background:repeating-linear-gradient(90deg,transparent,transparent 259px,#303846 259px,#303846 260px)}
+.flowLane{position:absolute;top:0;height:45px;padding:12px 16px;background:var(--panel);border-bottom:1px solid var(--rule);font-size:12px;letter-spacing:.3px}
+.flowWires{position:absolute;inset:0;pointer-events:none}
+.flowNode{position:absolute;width:224px;height:46px;text-align:left;padding:4px 9px;background:#1c232f;border:1px solid;border-radius:6px;box-shadow:0 3px 9px #0004;z-index:1}
+.flowNode:hover{z-index:2}
+.flowNode span,.flowNode small{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.flowNode span{font:12px var(--mono)}
+.flowNode small{font-size:10px;margin-top:4px}
+.flowNode.selected{background:#263a56;box-shadow:inset 3px 0 var(--accent),0 3px 9px #0004}
 .rowTools{padding:11px;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--rule)}
 .rowTools small{margin-left:auto}
 .treeScroll{flex:1}

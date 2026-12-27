@@ -16,7 +16,7 @@ public final class Main {
         kaibo setup --repo PATH
         kaibo doctor
         kaibo run [--out DIR] [--no-command] -- COMMAND [ARGS...]
-        kaibo view [SESSION-ID]""";
+        kaibo view [--reload] [SESSION-ID]""";
     public static void main(String[] args) {
         try { System.exit(execute(args)); }
         catch (Exception e) { System.err.println("kaibo: "+e.getMessage()); System.exit(1); }
@@ -48,8 +48,11 @@ public final class Main {
                 return Setup.doctor(repo(true),registered) ? 0 : 1;
             }
             case "view" -> {
+                int idAt=1;
+                if (args.length>1 && args[1].equals("--reload")) { reloadCollector(); idAt=2; }
+                if (args.length>idAt+1) throw new IOException(USAGE);
                 var ep=connect();
-                String id=args.length==1 ? status(ep).latest() : args[1];
+                String id=args.length==idAt ? status(ep).latest() : args[idAt];
                 if (id==null || !id.matches("[a-f0-9-]{36}") || !Files.isRegularFile(HOME.resolve("index").resolve(id)))
                     throw new IOException("No saved session with that ID");
                 show(ep,id);
@@ -64,6 +67,24 @@ public final class Main {
         try (var jar=new JarFile(AGENT.toFile())) {
             if (!"kaibo.Agent".equals(jar.getManifest().getMainAttributes().getValue("Premain-Class"))
                     || jar.getEntry("kaibo/Recorder.class")==null) throw new IOException("Invalid agent JAR");
+        }
+    }
+    private static void reloadCollector() throws Exception {
+        Collector.Status current=null;
+        try { current=status(endpoint()); } catch (Exception ignored) { }
+        if (current!=null && current.capturing()) throw new IOException("Cannot reload collector during a capture");
+        Path cli=Path.of(Main.class.getProtectionDomain().getCodeSource().getLocation().toURI()).toRealPath();
+        long pid=current==null?0:current.pid();
+        var collectors=ProcessHandle.allProcesses().filter(p->{
+            var args=Arrays.asList(p.info().arguments().orElse(new String[0]));
+            return (pid==0 || p.pid()==pid) && args.contains(cli.toString()) && args.contains("kaibo.Main") && args.contains("serve")
+                && p.info().user().map(System.getProperty("user.name")::equals).orElse(false);
+        }).toList();
+        if (collectors.size()>1) throw new IOException("Multiple Kaibo collectors found; cannot reload safely");
+        if (!collectors.isEmpty()) {
+            var process=collectors.get(0);
+            if (!process.destroy()) throw new IOException("Could not stop Kaibo collector");
+            process.onExit().get(5,TimeUnit.SECONDS);
         }
     }
     private static Path repo(boolean ozone) throws IOException {

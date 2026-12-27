@@ -9,7 +9,7 @@ export type Call = {
 export type Summary = {
   id:string; start:number; argv?:string[]; duration:number; code:number; participants:string[]; calls:number
   complete:boolean; reasons:string[]; traceIds:string[]; unknown:Record<string,number>; repo?:string
-  agents:{agent:{id:string; service:string; scope:string; pid:number; java:string; tracing:string; failures:string[]}
+  agents:{agent:{id:string; service:string; scope:string; pid:number; java:string; tracing:string; failures:string[]; wallMillis:number; nano:number}
     calls:number; drops:number; pending:number; gaps:number; flushed:boolean}[]
 }
 export const colors:Record<string,string>={CLIENT:'#81abff', OM:'#68d9bb', SCM:'#eab566', DN:'#bf9af6'}
@@ -39,6 +39,8 @@ export class Trace {
   adjacent=new Map<string,Edge[]>()
   services=new Map<string,string>()
   handoffs:Call[]=[]
+  keyCalls=new Set<string>()
+  keyMethods=new Set<string>()
   constructor(public info:Summary){
     info.agents.forEach(a=>this.services.set(a.agent.id,a.agent.service))
   }
@@ -75,7 +77,30 @@ export class Trace {
       siblings.sort((a,b)=>Number(a.edge!=='direct')-Number(b.edge!=='direct') ||
         threadId(a).localeCompare(threadId(b)) || a.seq-b.seq)
     }
+    const boundaryParents=new Set(this.handoffs.map(c=>c.parent).filter((id):id is string=>!!id))
+    for(const c of this.calls.values()){
+      if(c.edge && c.edge!=='direct' || c.error || boundaryParents.has(c.id) || this.isKeyMethod(c)){
+        this.keyCalls.add(c.id)
+        this.keyMethods.add(c.method)
+      }
+    }
     return this
+  }
+  isKeyMethod(c:Call){
+    const m=this.methods.get(c.method)?.data
+    if(!m) return false
+    const name=m.name,owner=m.owner.split('.').pop()!
+    if(name==='<init>' || name==='<clinit>' || /(?:Protos?\$|\$Builder|Configuration|ConfigKey|OzoneAcl|TraceAllMethod)/.test(owner)) return false
+    if(/^(?:get|set|is|has|toString|hashCode|equals|parse|build|newBuilder|writeTo|readFrom|forNumber)/.test(name)
+      && !/^(?:getVolumeInfo|getBucketInfo|getKeyInfo|getBlock|readChunk|getPipeline|getContainer)/.test(name)) return false
+    if(/(?:Shell|Command|Handler|Transport|TranslatorPB|RequestHandler|XceiverClient|Dispatcher|StateMachine|KeyManager|VolumeManager|BucketManager|BlockManager|PipelineManager)/.test(owner)
+      && /^(?:execute|run|call|process|handle|submit|send|receive|dispatch|apply|preExecute|validateAndUpdateCache|checkAndUpdateDB|allocate|commit|create|delete|put|read|write|open|close|info|list|getVolumeInfo|getBucketInfo|getKeyInfo|getBlock|readChunk|getPipeline|getContainer)/i.test(name)) return true
+    return /^OM.*(?:Request|Response)$/.test(owner)
+      && /^(?:preExecute|validateAndUpdateCache|checkAndUpdateDB|addToDBBatch)$/.test(name)
+  }
+  wallTime(c:Call){
+    const agent=this.info.agents.find(a=>a.agent.id===agentId(c.id))?.agent
+    return agent?agent.wallMillis+c.time/1e6:this.info.start
   }
 }
 export async function load(id:string, signal:AbortSignal, progress:(n:number)=>void){

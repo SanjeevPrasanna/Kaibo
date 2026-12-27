@@ -23,7 +23,7 @@ final class Collector {
     private long lastEvent;
     private static final String UUID_PATTERN="[a-f0-9-]{36}";
     private static final Path INDEX=HOME.resolve("index");
-    record Status(String page,List<Info> agents,String latest) {}
+    record Status(String page,List<Info> agents,String latest,boolean capturing,long pid) {}
 
     private static Map<String,byte[]> loadUi() {
         try {
@@ -69,7 +69,8 @@ final class Collector {
         seen.entrySet().removeIf(e->now()-e.getValue()>3000);
         agents.keySet().retainAll(seen.keySet());
         var latest=HOME.resolve("latest");
-        return new Status(page,List.copyOf(agents.values()),Files.exists(latest)?Files.readString(latest):null);
+        return new Status(page,List.copyOf(agents.values()),Files.exists(latest)?Files.readString(latest):null,
+            report!=null,ProcessHandle.current().pid());
     }
     private synchronized Arm batch(Batch b) {
         var info=b.info();
